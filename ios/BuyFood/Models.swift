@@ -114,6 +114,8 @@ struct ListItem: Codable, Identifiable, Hashable {
     var quantity: Double
     var unitName: String
     var imageURLString: String
+    /// Zeitpunkt des Anlegens (PocketBase-Feld `created`).
+    var created: Date?
 
     var unit: ItemUnit { ItemUnit(rawValue: unitName) ?? .piece }
     var imageURL: URL? { imageURLString.isEmpty ? nil : URL(string: imageURLString) }
@@ -121,7 +123,7 @@ struct ListItem: Codable, Identifiable, Hashable {
     var emoji: String? { EmojiMatcher.emoji(for: name) }
     var quantityText: String { unit.formatted(quantity) }
 
-    enum CodingKeys: String, CodingKey { case id, name, checked, createdBy, quantity, unitName = "unit", imageURLString = "imageUrl" }
+    enum CodingKeys: String, CodingKey { case id, name, checked, createdBy, quantity, unitName = "unit", imageURLString = "imageUrl", created }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -134,6 +136,28 @@ struct ListItem: Codable, Identifiable, Hashable {
         let u = try c.decodeIfPresent(String.self, forKey: .unitName) ?? ""
         unitName = u.isEmpty ? ItemUnit.piece.rawValue : u
         imageURLString = try c.decodeIfPresent(String.self, forKey: .imageURLString) ?? ""
+        created = try c.decodeIfPresent(String.self, forKey: .created).flatMap(PocketBaseDate.parse)
+    }
+}
+
+/// PocketBase liefert Zeitstempel als „2026-12-17 14:32:05.123Z“ (UTC, kein ISO-8601).
+enum PocketBaseDate {
+    private static let formatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(secondsFromGMT: 0)
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS'Z'"
+        return f
+    }()
+
+    static func parse(_ string: String) -> Date? {
+        if let date = formatter.date(from: string) { return date }
+        // Fallback ohne Millisekunden
+        let plain = DateFormatter()
+        plain.locale = Locale(identifier: "en_US_POSIX")
+        plain.timeZone = TimeZone(secondsFromGMT: 0)
+        plain.dateFormat = "yyyy-MM-dd HH:mm:ss'Z'"
+        return plain.date(from: string)
     }
 }
 

@@ -72,9 +72,10 @@ struct ItemsView: View {
                 Text(item.name)
                     .strikethrough(item.checked)
                     .foregroundStyle(item.checked ? .secondary : .primary)
-                Text("von \(creator(of: item))")
+                Text(attribution(of: item))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
             }
             Spacer(minLength: 0)
             quantityControl(item)
@@ -165,6 +166,22 @@ struct ItemsView: View {
     private func creator(of item: ListItem) -> String {
         let name = members[item.createdBy]?.name ?? ""
         return name.isEmpty ? "Unbekannt" : name
+    }
+
+    /// „von Anna · heute, 14:32“ bzw. „von Anna · 15.12.2026, 09:10“
+    private func attribution(of item: ListItem) -> String {
+        var text = "von \(creator(of: item))"
+        guard let created = item.created else { return text }
+        let time = created.formatted(date: .omitted, time: .shortened)
+        let calendar = Calendar.current
+        if calendar.isDateInToday(created) {
+            text += " · heute, \(time)"
+        } else if calendar.isDateInYesterday(created) {
+            text += " · gestern, \(time)"
+        } else {
+            text += " · " + created.formatted(date: .abbreviated, time: .shortened)
+        }
+        return text
     }
 }
 
